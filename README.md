@@ -17,8 +17,11 @@ Model information in this README is generated from the working-group model list 
 | F13 | DDPG + PER | F09 → prioritized replay | [MountainCarContinuous](MountainCarContinuous/F13_DDPG_PER.py) | Done |  | V30 03_05 |
 | F14 | DDPG + n-step | F09 → n-step returns | [MountainCarContinuous](MountainCarContinuous/F14_DDPG_n_step.py) | Done |  | V30 03_05 |
 | F15 | DDPG + PER + n-step | F09 → prioritized replay + n-step returns | [MountainCarContinuous](MountainCarContinuous/F15_DDPG_PER_n_step.py) | Done |  | V30 03_05 |
+| F19 | MPO | F12 → EM-style policy improvement: KL-constrained non-parametric E-step, supervised M-step | planned: MountainCarCont, HalfCheetah | Planned |  | V30 03_03 |
+| F20 | HER (Hindsight Experience Replay) | F09 → relabel transitions with achieved goals for sparse goal rewards | planned: FrozenLake | Planned |  | V30 03_05 |
+| F21 | Residual RL | F10 → fixed controller + learned residual policy | [HalfCheetah](HalfCheetah/F21_Residual_RL.py)<br>[InvertedPendulum](InvertedPendulum/F21_Residual_RL.py) | Planned |  | V30 03_02 |
 
-7 of 7 models have code.
+8 of 10 models have code.
 
 ## Results (report seeds 10-14)
 
@@ -42,6 +45,17 @@ Model information in this README is generated from the working-group model list 
 
 Source: results/summary.csv; curves: results/curves/
 
+## Learning check (1 seed, about 25% of the full budget)
+
+A quick check that each model learns at all; not a benchmark result. Full tuning (seeds 0-2) and report runs (seeds 10-14) are planned for 2027.
+
+| Run | Seed | First 10% mean | Final mean | Verdict | Basis |
+|---|---|---|---|---|---|
+| Residual_RL_HalfCheetah | 1 | 1286.344 | 712.741 | needs tuning (2027) | gain -573.60 |
+| Residual_RL_InvertedPendulum | 1 | 119.118 | 67.21 | needs tuning (2027) | gain -51.91 |
+
+0 of 2 runs learn. Source: results/learning_check.csv
+
 ## How to run (Windows 10, Anaconda Prompt)
 
 ```
@@ -59,6 +73,7 @@ Each run writes `runs/<Algorithm>_<Environment>/seed<k>/` (`summary.json`, a CSV
 - Only `terminated` ends the bootstrap target; time-limit truncation (`truncated`) bootstraps. The seed is given at the first reset only.
 - Judgment: 100-episode moving average of training returns >= the Gymnasium `reward_threshold` (FrozenLake uses `is_slippery=False`).
 - The files are generated from shared blocks by `tools/build_single.py` in WG-RL-13; edit the generator, not the files.
+- Residual RL (F21) adds a SAC residual to a deliberately imperfect base controller: InvertedPendulum uses 0.2 × the linear rule gains (about 135 steps alone), HalfCheetah the sine gait of the offline datasets (about 1,450 alone, with the gait phase given to the residual). The residual starts at mean 0 with a small std, and only the critics learn during the warm-up.
 
 ## Pseudocode
 
@@ -313,6 +328,20 @@ for episode = 1, M do
             end for
         end if
     end for
+end for
+```
+
+### F21 Residual RL
+
+Parent: F10 · Change: fixed controller + learned residual policy
+
+```text
+Input  : fixed base controller π_base (deliberately imperfect), residual SAC policy π_θ(δ | x) with the last layer   ◀
+             at zero (mean δ = 0, small initial std), critics Q_1, Q_2 on (x, δ)
+Parameters : warm-up (burn-in) steps, residual scale, SAC α, τ, γ, |B|
+for each environment step do
+    a ← clip(π_base(s) + scale · δ),  δ ~ π_θ(· | x)  (δ = 0 during the warm-up); store (x, δ, r, x')   ◀
+    SAC update of the critics on (x, δ); actor and α updated only after the warm-up (critic burn-in)   ◀
 end for
 ```
 
