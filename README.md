@@ -20,8 +20,9 @@ Model information in this README is generated from the working-group model list 
 | F19 | MPO | F12 → EM-style policy improvement: KL-constrained non-parametric E-step, supervised M-step | planned: MountainCarCont, HalfCheetah | Planned |  | V30 03_03 |
 | F20 | HER (Hindsight Experience Replay) | F09 → relabel transitions with achieved goals for sparse goal rewards | planned: FrozenLake | Planned |  | V30 03_05 |
 | F21 | Residual RL | F10 → fixed controller + learned residual policy | [HalfCheetah](HalfCheetah/F21_Residual_RL.py)<br>[InvertedPendulum](InvertedPendulum/F21_Residual_RL.py) | Planned |  | V30 03_02 |
+| U03 | Lagrangian SAC | F12 → SAC with a cost critic and a Lagrange multiplier | [HalfCheetah](HalfCheetah/U03_Lagrangian_SAC.py) | Planned |  | V30 03_03 |
 
-8 of 10 models have code.
+9 of 11 models have code.
 
 ## Results (report seeds 10-14)
 
@@ -53,10 +54,11 @@ A quick check that each model learns at all; not a benchmark result. Full tuning
 
 | Run | Seed | First 10% mean | Final mean | Verdict | Basis |
 |---|---|---|---|---|---|
+| Lagrangian_SAC_HalfCheetah | 1 | -276.055 | 1476.788 | needs tuning (2027) | gain +1752.84, cost 0.0 -> 579.571 (limit 25) |
 | Residual_RL_HalfCheetah | 1 | 1286.344 | 712.741 | needs tuning (2027) | gain -573.60 |
 | Residual_RL_InvertedPendulum | 1 | 119.118 | 67.21 | needs tuning (2027) | gain -51.91 |
 
-0 of 2 runs learn. Source: results/learning_check.csv
+0 of 3 runs learn. Source: results/learning_check.csv
 
 ## How to run (Windows 10, Anaconda Prompt)
 
@@ -76,6 +78,7 @@ Each run writes `runs/<Algorithm>_<Environment>/seed<k>/` (`summary.json`, a CSV
 - Judgment: 100-episode moving average of training returns >= the Gymnasium `reward_threshold` (FrozenLake uses `is_slippery=False`).
 - The files are generated from shared blocks by `tools/build_single.py` in WG-RL-13; edit the generator, not the files.
 - Residual RL (F21) adds a SAC residual to a deliberately imperfect base controller: InvertedPendulum uses 0.2 × the linear rule gains (about 135 steps alone), HalfCheetah the sine gait of the offline datasets (about 1,450 alone, with the gait phase given to the residual). The residual starts at mean 0 with a small std, and only the critics learn during the warm-up.
+- Safe RL (track U): the cost is 1 per step when the HalfCheetah forward velocity exceeds 3.2096 m/s (the Safety-Gymnasium HalfCheetahVelocity limit; cost limit 25 per 1,000-step episode) or, on CartPole, when |cart position| > 0.5 (limit 10 per episode). summary.json adds final_cost (mean episode cost of the last 10% of episodes) and cost_limit; the learning check also requires final_cost ≤ 1.2 × the limit. Lagrangian SAC (U03) adds a cost critic and a multiplier λ updated from the last 5 episode costs.
 
 ## Pseudocode
 
@@ -344,6 +347,22 @@ Parameters : warm-up (burn-in) steps, residual scale, SAC α, τ, γ, |B|
 for each environment step do
     a ← clip(π_base(s) + scale · δ),  δ ~ π_θ(· | x)  (δ = 0 during the warm-up); store (x, δ, r, x')   ◀
     SAC update of the critics on (x, δ); actor and α updated only after the warm-up (critic burn-in)   ◀
+end for
+```
+
+### U03 Lagrangian SAC
+
+Parent: F12 · Change: SAC with a cost critic and a Lagrange multiplier
+
+```text
+Input  : SAC actor π_θ, reward critics Q_1, Q_2, cost critic Q_c, multiplier λ ≥ 0; cost c_t, limit d per episode   ◀
+Parameters : warm-up steps, SAC α, τ, γ, |B|, multiplier step α_λ
+for each environment step do
+    a ~ π_θ(· | s) (random during the warm-up); store (s, a, r, c, s')   ◀
+    at each episode end: λ ← max(0, λ + α_λ (J_c − d))  (J_c = mean cost of the last 5 episodes)   ◀
+    SAC update of Q_1, Q_2;  Q_c toward c + γ (1 − d) Q_c,targ(s', a'),  a' ~ π_θ(· | s')   ◀
+    Update π_θ on (α log π − min_i Q_i + λ Q_c) / (1 + λ); update α toward the target entropy   ◀
+    Soft target updates
 end for
 ```
 
