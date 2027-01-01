@@ -34,7 +34,7 @@ Model information in this README is generated from the working-group model list 
 | DDPG_PER_MountainCarContinuous | 5 | 3/5 | 105 | 51.722 | - |
 | DDPG_PER_n_step_MountainCarContinuous | 5 | 5/5 | 112 | 92.696 | - |
 | DDPG_n_step_MountainCarContinuous | 5 | 5/5 | 101 | 92.809 | - |
-| Lagrangian_SAC_HalfCheetah | 5 | 1/5 | 244 | 3321.278 | - |
+| Lagrangian_SAC_HalfCheetah | 5 | 0/5 | - | 2844.009 | - |
 | Residual_RL_HalfCheetah | 5 | 0/5 | - | 3212.394 | - |
 | Residual_RL_InvertedPendulum | 5 | 0/5 | - | 415.268 | - |
 | SAC_2018_HalfCheetah | 5 | 5/5 | 187 | 10822.652 | - |
