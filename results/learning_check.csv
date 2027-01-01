@@ -1,4 +1,4 @@
 name,seed,episodes,initial,final,solved,normalized,bc_normalized,verdict,basis,wall_sec
-Lagrangian_SAC_HalfCheetah,1,75,-276.055,1476.788,False,,,needs tuning (2027),"gain +1752.84, cost 0.0 -> 579.571 (limit 25)",816.1
+Lagrangian_SAC_HalfCheetah,1,75,-276.055,1200.54,False,,,needs tuning (2027),"gain +1476.59, cost 0.0 -> 37.143 (limit 25)",825.3
 Residual_RL_HalfCheetah,1,50,1286.344,712.741,False,,,needs tuning (2027),gain -573.60,412.2
 Residual_RL_InvertedPendulum,1,176,119.118,67.21,False,,,needs tuning (2027),gain -51.91,108.1

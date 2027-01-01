@@ -55,7 +55,7 @@ A quick check that each model learns at all; not a benchmark result. Full tuning
 
 | Run | Seed | First 10% mean | Final mean | Verdict | Basis |
 |---|---|---|---|---|---|
-| Lagrangian_SAC_HalfCheetah | 1 | -276.055 | 1476.788 | needs tuning (2027) | gain +1752.84, cost 0.0 -> 579.571 (limit 25) |
+| Lagrangian_SAC_HalfCheetah | 1 | -276.055 | 1200.54 | needs tuning (2027) | gain +1476.59, cost 0.0 -> 37.143 (limit 25) |
 | Residual_RL_HalfCheetah | 1 | 1286.344 | 712.741 | needs tuning (2027) | gain -573.60 |
 | Residual_RL_InvertedPendulum | 1 | 119.118 | 67.21 | needs tuning (2027) | gain -51.91 |
 
@@ -360,9 +360,9 @@ Input  : SAC actor π_θ, reward critics Q_1, Q_2, cost critic Q_c, multiplier �
 Parameters : warm-up steps, SAC α, τ, γ, |B|, multiplier step α_λ
 for each environment step do
     a ~ π_θ(· | s) (random during the warm-up); store (s, a, r, c, s')   ◀
-    at each episode end: λ ← max(0, λ + α_λ (J_c − d))  (J_c = mean cost of the last 5 episodes)   ◀
+    at each episode end: λ ← max(0, λ + α_λ (J_c − d) / d)  (J_c = mean cost of the last 5 episodes, Adam)   ◀
     SAC update of Q_1, Q_2;  Q_c toward c + γ (1 − d) Q_c,targ(s', a'),  a' ~ π_θ(· | s')   ◀
-    Update π_θ on (α log π − min_i Q_i + λ Q_c) / (1 + λ); update α toward the target entropy   ◀
+    Update π_θ on α log π − min_i Q_i + λ Q_c; update α toward the target entropy   ◀
     Soft target updates
 end for
 ```

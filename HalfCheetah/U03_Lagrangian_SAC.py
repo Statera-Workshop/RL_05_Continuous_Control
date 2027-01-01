@@ -18,9 +18,9 @@ Input  : SAC actor π_θ, reward critics Q_1, Q_2, cost critic Q_c, multiplier �
 Parameters : warm-up steps, SAC α, τ, γ, |B|, multiplier step α_λ
 for each environment step do
     a ~ π_θ(· | s) (random during the warm-up); store (s, a, r, c, s')   ◀
-    at each episode end: λ ← max(0, λ + α_λ (J_c − d))  (J_c = mean cost of the last 5 episodes)   ◀
+    at each episode end: λ ← max(0, λ + α_λ (J_c − d) / d)  (J_c = mean cost of the last 5 episodes, Adam)   ◀
     SAC update of Q_1, Q_2;  Q_c toward c + γ (1 − d) Q_c,targ(s', a'),  a' ~ π_θ(· | s')   ◀
-    Update π_θ on (α log π − min_i Q_i + λ Q_c) / (1 + λ); update α toward the target entropy   ◀
+    Update π_θ on α log π − min_i Q_i + λ Q_c; update α toward the target entropy   ◀
     Soft target updates
 end for
 """
@@ -50,7 +50,7 @@ ENV_KWARGS = {}
 CFG = dict(
     batch_size=256, hidden=256, lr=0.0003, gamma=0.99,
     tau=0.005, alpha0=0.1, total_steps=300000, warmup=5000,
-    cost_limit=25.0, lambda_init=0.0, lambda_lr=0.01,
+    cost_limit=25.0, lambda_init=0.0, lambda_lr=0.1,
 )
 
 # ======================================================================
@@ -347,8 +347,8 @@ def train(seed, total_steps, out_dir, device, name):
             s, _ = env.reset()
             ret, cost, length = 0.0, 0.0, 0
             if step > cfg["warmup"]:
-                # [PC] at each episode end: λ ← max(0, λ + α_λ (J_c − d))  (J_c = mean cost of the last 5 episodes)
-                lag_loss = -lag * (costlog.recent(5) - d_lim)
+                # [PC] at each episode end: λ ← max(0, λ + α_λ (J_c − d) / d)  (J_c = mean cost of the last 5 episodes, Adam)
+                lag_loss = -lag * (costlog.recent(5) - d_lim) / d_lim          # rl37: 위반을 한도로 나눔 (Adam이라 크기보다 부호·일관성)
                 lag_opt.zero_grad()
                 lag_loss.backward()
                 lag_opt.step()
@@ -377,11 +377,12 @@ def train(seed, total_steps, out_dir, device, name):
         qc_opt.step()
         closs = float(closs_t)
         if step > cfg["warmup"]:
-            # [PC] Update π_θ on (α log π − min_i Q_i + λ Q_c) / (1 + λ); update α toward the target entropy
+            # [PC] Update π_θ on α log π − min_i Q_i + λ Q_c; update α toward the target entropy
             an, lp = sac.actor(bs)
             q1n, q2n = sac.critic(bs, an)
             lam_v = lag.detach()
-            aloss = (alpha * lp - torch.min(q1n, q2n) + lam_v * qc(bs, an)).mean() / (1 + lam_v)
+            # rl37: (1+λ)로 나누지 않는다 — λ가 커지면 비용 항이 반환 항을 이길 수 있어야 함 (rl34에서 cost 580)
+            aloss = (alpha * lp - torch.min(q1n, q2n) + lam_v * qc(bs, an)).mean()
             sac.aopt.zero_grad()
             aloss.backward()
             sac.aopt.step()
